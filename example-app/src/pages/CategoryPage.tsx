@@ -23,11 +23,11 @@ export default function CategoryPage() {
 
   const [category, setCategory] = useState<CategoryInfo | null>(null);
   const [products, setProducts] = useState<ProductInfo[]>([]);
+  const [totalCount, setTotalCount] = useState(0);
   const [page, setPage] = useState(1);
   const [isLoading, setIsLoading] = useState(true);
 
-  const totalPages = Math.ceil(products.length / PAGE_SIZE);
-  const paginatedProducts = products.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const totalPages = Math.ceil(totalCount / PAGE_SIZE);
 
   useEffect(() => {
     if (!storeSlug) return;
@@ -37,18 +37,27 @@ export default function CategoryPage() {
       .catch(() => navigate(ROUTES.STORES, { replace: true }));
   }, [storeSlug, currentStore, getStoreBySlug, setCurrentStore, navigate]);
 
+  // Carrega categoria apenas quando o slug muda
+  useEffect(() => {
+    if (!storeSlug || !categorySlug) return;
+    getCategoryBySlug(storeSlug, categorySlug)
+      .then(setCategory)
+      .catch(() => setCategory(null));
+  }, [storeSlug, categorySlug, getCategoryBySlug]);
+
+  // Carrega produtos com paginação server-side
   useEffect(() => {
     if (!storeSlug || !categorySlug) return;
     setIsLoading(true);
-    const loadCategory = getCategoryBySlug(storeSlug, categorySlug)
-      .then(setCategory)
-      .catch(() => setCategory(null));
-    const loadProducts = listActive(storeSlug, categorySlug)
-      .then((prods) => { setProducts(prods); setPage(1); })
-      .catch(() => setProducts([]));
-    Promise.all([loadCategory, loadProducts])
+    const skip = (page - 1) * PAGE_SIZE;
+    listActive(storeSlug, categorySlug, { skip, take: PAGE_SIZE })
+      .then((result) => {
+        setProducts(result.items);
+        setTotalCount(result.totalCount);
+      })
+      .catch(() => { setProducts([]); setTotalCount(0); })
       .finally(() => setIsLoading(false));
-  }, [storeSlug, categorySlug, getCategoryBySlug, listActive, navigate]);
+  }, [storeSlug, categorySlug, page, listActive]);
 
   if (!currentStore || isLoading) {
     return (
@@ -139,7 +148,7 @@ export default function CategoryPage() {
           <div className="mb-8">
             <h1 className="font-display text-3xl text-foreground mb-1">{category.name}</h1>
             <p className="text-sm text-muted-foreground">
-              {products.length} {products.length === 1 ? 'produto' : 'produtos'}
+              {totalCount} {totalCount === 1 ? 'produto' : 'produtos'}
             </p>
           </div>
         )}
@@ -154,7 +163,7 @@ export default function CategoryPage() {
         ) : (
           <>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 stagger">
-              {paginatedProducts.map((product) => (
+              {products.map((product) => (
                 <Link
                   key={product.productId}
                   to={`/${storeSlug}/${categorySlug}/${product.slug}`}
@@ -200,7 +209,7 @@ export default function CategoryPage() {
             {totalPages > 1 && (
               <div className="flex items-center justify-center gap-2 mt-10">
                 <button
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  onClick={() => { setPage((p) => Math.max(1, p - 1)); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
                   disabled={page === 1}
                   className="px-3 py-1.5 text-sm rounded-lg border border-border bg-card text-muted-foreground hover:text-foreground disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                 >
@@ -209,7 +218,7 @@ export default function CategoryPage() {
                 {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
                   <button
                     key={p}
-                    onClick={() => setPage(p)}
+                    onClick={() => { setPage(p); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
                     className={`w-9 h-9 text-sm rounded-lg font-medium transition-colors ${
                       p === page
                         ? 'bg-amber-500 text-noir-950'
@@ -220,11 +229,11 @@ export default function CategoryPage() {
                   </button>
                 ))}
                 <button
-                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  onClick={() => { setPage((p) => Math.min(totalPages, p + 1)); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
                   disabled={page === totalPages}
                   className="px-3 py-1.5 text-sm rounded-lg border border-border bg-card text-muted-foreground hover:text-foreground disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                 >
-                  Proximo
+                  Próximo
                 </button>
               </div>
             )}

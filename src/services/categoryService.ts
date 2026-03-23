@@ -4,6 +4,8 @@ import type {
   CategoryInfo,
   CategoryInsertInfo,
   CategoryUpdateInfo,
+  CollectionSegment,
+  GraphQLPaginationParams,
 } from '../types';
 
 const CATEGORY_FIELDS = `
@@ -23,55 +25,58 @@ export class CategoryService {
 
   /** List categories with active products (public, GraphQL) */
   async listActive(storeSlug: string): Promise<CategoryInfo[]> {
-    const data = await this.gql.query<{ storeBySlug: Array<{ categories: CategoryInfo[] }> }>(`
-      query ($storeSlug: String!) {
-        storeBySlug(slug: $storeSlug) {
-          categories { ${CATEGORY_FIELDS} }
+    const data = await this.gql.query<{ categories: CollectionSegment<CategoryInfo> }>(`
+      query ($storeSlug: String!, $take: Int) {
+        categories(where: { store: { slug: { eq: $storeSlug } } }, take: $take) {
+          items { ${CATEGORY_FIELDS} }
         }
       }
-    `, { storeSlug });
-    return data.storeBySlug?.[0]?.categories ?? [];
+    `, { storeSlug, take: 50 });
+    return data.categories?.items ?? [];
   }
 
   /** Get category by slug (public, GraphQL) */
   async getBySlug(storeSlug: string, categorySlug: string): Promise<CategoryInfo> {
-    const data = await this.gql.query<{ storeBySlug: Array<{ categories: CategoryInfo[] }> }>(`
-      query ($storeSlug: String!) {
-        storeBySlug(slug: $storeSlug) {
-          categories { ${CATEGORY_FIELDS} }
+    const data = await this.gql.query<{ categories: CollectionSegment<CategoryInfo> }>(`
+      query ($storeSlug: String!, $categorySlug: String!) {
+        categories(where: { store: { slug: { eq: $storeSlug } }, slug: { eq: $categorySlug } }) {
+          items { ${CATEGORY_FIELDS} }
         }
       }
-    `, { storeSlug });
-    const category = data.storeBySlug?.[0]?.categories?.find((c) => c.slug === categorySlug);
-    if (!category) {
+    `, { storeSlug, categorySlug });
+    if (!data.categories?.items?.length) {
       throw new Error('Categoria não encontrada');
     }
-    return category;
+    return data.categories.items[0];
   }
 
   /** List all categories for a store (admin, GraphQL) */
-  async list(storeSlug: string): Promise<CategoryInfo[]> {
-    const data = await this.gql.adminQuery<{ myStores: Array<{ categories: CategoryInfo[] }> }>(`
-      query ($storeSlug: String!) {
-        myStores(where: { slug: { eq: $storeSlug } }) {
-          categories { ${CATEGORY_FIELDS} }
+  async list(storeSlug: string, params?: GraphQLPaginationParams): Promise<CollectionSegment<CategoryInfo>> {
+    const data = await this.gql.adminQuery<{ myCategories: CollectionSegment<CategoryInfo> }>(`
+      query ($storeSlug: String!, $skip: Int, $take: Int) {
+        myCategories(where: { store: { slug: { eq: $storeSlug } } }, skip: $skip, take: $take) {
+          items { ${CATEGORY_FIELDS} }
+          pageInfo { hasNextPage hasPreviousPage }
+          totalCount
         }
       }
-    `, { storeSlug });
-    return data.myStores?.[0]?.categories ?? [];
+    `, { storeSlug, skip: params?.skip ?? 0, take: params?.take ?? 50 });
+    return data.myCategories;
   }
 
   /** Get category by ID (admin, GraphQL) */
   async getById(_storeSlug: string, categoryId: number): Promise<CategoryInfo> {
-    const data = await this.gql.adminQuery<{ myCategories: CategoryInfo[] }>(`
+    const data = await this.gql.adminQuery<{ myCategories: CollectionSegment<CategoryInfo> }>(`
       query ($categoryId: Int!) {
-        myCategories(where: { categoryId: { eq: $categoryId } }) { ${CATEGORY_FIELDS} }
+        myCategories(where: { categoryId: { eq: $categoryId } }) {
+          items { ${CATEGORY_FIELDS} }
+        }
       }
     `, { categoryId });
-    if (!data.myCategories?.length) {
+    if (!data.myCategories?.items?.length) {
       throw new Error('Categoria não encontrada');
     }
-    return data.myCategories[0];
+    return data.myCategories.items[0];
   }
 
   /** Create a new category (REST) */

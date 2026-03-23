@@ -67,9 +67,10 @@
   }
 }
 
-/* Serif display headings */
+/* Display headings */
 .font-display {
-  font-family: 'Instrument Serif', Georgia, serif;
+  font-family: 'DM Sans', system-ui, sans-serif;
+  font-weight: 700;
 }
 
 /* Grain texture overlay */

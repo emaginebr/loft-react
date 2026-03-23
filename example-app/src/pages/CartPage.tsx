@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useParams, useNavigate } from 'react-router-dom';
-import { useAuth } from 'nauth-react';
+import { useAuth, useUser } from 'nauth-react';
+import type { UserAddress } from 'nauth-react';
 import { useStore, useShopCar } from 'lofn-react';
 import type { ShopCarInfo } from 'lofn-react';
 import { toast } from 'sonner';
@@ -25,50 +26,20 @@ import { UserMenu } from '../components/UserMenu';
 const formatPrice = (price: number) =>
   new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(price);
 
-interface Address {
-  id: string;
-  label: string;
-  street: string;
-  number: string;
-  complement?: string;
-  neighborhood: string;
-  city: string;
-  state: string;
-  zipCode: string;
-}
-
-const ADDRESSES_KEY = 'lofn_addresses';
-
-function loadAddresses(): Address[] {
-  try {
-    const raw = localStorage.getItem(ADDRESSES_KEY);
-    if (raw) return JSON.parse(raw);
-  } catch { /* ignore */ }
-  return [];
-}
-
-function saveAddresses(addresses: Address[]) {
-  try {
-    localStorage.setItem(ADDRESSES_KEY, JSON.stringify(addresses));
-  } catch { /* ignore */ }
-}
-
 export default function CartPage() {
   const { storeSlug } = useParams<{ storeSlug: string }>();
   const { isAuthenticated, user } = useAuth();
+  const { user: userProfile, updateUser } = useUser();
   const { currentStore } = useStore();
   const { items, itemCount, updateQuantity, removeItem, clearCart, insert, isLoading } = useShopCar();
   const navigate = useNavigate();
 
-  const [addresses, setAddresses] = useState<Address[]>(loadAddresses);
-  const [selectedAddressId, setSelectedAddressId] = useState<string | null>(
-    () => addresses[0]?.id ?? null
-  );
+  const addresses = userProfile?.addresses ?? [];
+  const [selectedAddressIndex, setSelectedAddressIndex] = useState<number>(0);
   const [showAddressForm, setShowAddressForm] = useState(false);
+  const [isSavingAddress, setIsSavingAddress] = useState(false);
   const [addressForm, setAddressForm] = useState({
-    label: '',
-    street: '',
-    number: '',
+    address: '',
     complement: '',
     neighborhood: '',
     city: '',
@@ -91,30 +62,40 @@ export default function CartPage() {
   );
   const total = subtotal - totalDiscount;
 
-  const handleAddAddress = () => {
-    if (!addressForm.street.trim() || !addressForm.number.trim() || !addressForm.city.trim()) {
+  const handleAddAddress = async () => {
+    if (!addressForm.address.trim() || !addressForm.city.trim()) {
       toast.error('Preencha os campos obrigatorios');
       return;
     }
-    const newAddr: Address = {
-      id: crypto.randomUUID(),
-      ...addressForm,
-    };
+    const newAddr: UserAddress = { ...addressForm };
     const updated = [...addresses, newAddr];
-    setAddresses(updated);
-    saveAddresses(updated);
-    setSelectedAddressId(newAddr.id);
-    setShowAddressForm(false);
-    setAddressForm({ label: '', street: '', number: '', complement: '', neighborhood: '', city: '', state: '', zipCode: '' });
-    toast.success('Endereco adicionado');
+    setIsSavingAddress(true);
+    try {
+      await updateUser({ addresses: updated });
+      setSelectedAddressIndex(updated.length - 1);
+      setShowAddressForm(false);
+      setAddressForm({ address: '', complement: '', neighborhood: '', city: '', state: '', zipCode: '' });
+      toast.success('Endereco adicionado');
+    } catch {
+      toast.error('Erro ao salvar endereco');
+    } finally {
+      setIsSavingAddress(false);
+    }
   };
 
-  const handleRemoveAddress = (id: string) => {
-    const updated = addresses.filter((a) => a.id !== id);
-    setAddresses(updated);
-    saveAddresses(updated);
-    if (selectedAddressId === id) {
-      setSelectedAddressId(updated[0]?.id ?? null);
+  const handleRemoveAddress = async (index: number) => {
+    const updated = addresses.filter((_, i) => i !== index);
+    setIsSavingAddress(true);
+    try {
+      await updateUser({ addresses: updated });
+      if (selectedAddressIndex >= updated.length) {
+        setSelectedAddressIndex(Math.max(0, updated.length - 1));
+      }
+      toast.success('Endereco removido');
+    } catch {
+      toast.error('Erro ao remover endereco');
+    } finally {
+      setIsSavingAddress(false);
     }
   };
 
@@ -128,8 +109,8 @@ export default function CartPage() {
       toast.error('Carrinho vazio');
       return;
     }
-    if (!selectedAddressId) {
-      toast.error('Selecione um endereco de entrega');
+    if (addresses.length === 0) {
+      toast.error('Adicione um endereco de entrega');
       return;
     }
 
@@ -381,38 +362,20 @@ export default function CartPage() {
                 {/* Address form */}
                 {showAddressForm && (
                   <div className="mb-5 p-4 rounded-lg border border-amber-500/20 bg-amber-500/5 space-y-3 animate-slide-down">
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <input
-                        type="text"
-                        placeholder="Apelido (ex: Casa, Trabalho)"
-                        value={addressForm.label}
-                        onChange={(e) => setAddressForm((f) => ({ ...f, label: e.target.value }))}
-                        className="w-full px-3 py-2 rounded-lg border border-border bg-background text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-amber-500/50"
-                      />
-                      <input
-                        type="text"
-                        placeholder="CEP"
-                        value={addressForm.zipCode}
-                        onChange={(e) => setAddressForm((f) => ({ ...f, zipCode: e.target.value }))}
-                        className="w-full px-3 py-2 rounded-lg border border-border bg-background text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-amber-500/50"
-                      />
-                    </div>
-                    <div className="grid grid-cols-3 gap-3">
-                      <input
-                        type="text"
-                        placeholder="Rua *"
-                        value={addressForm.street}
-                        onChange={(e) => setAddressForm((f) => ({ ...f, street: e.target.value }))}
-                        className="col-span-2 w-full px-3 py-2 rounded-lg border border-border bg-background text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-amber-500/50"
-                      />
-                      <input
-                        type="text"
-                        placeholder="Numero *"
-                        value={addressForm.number}
-                        onChange={(e) => setAddressForm((f) => ({ ...f, number: e.target.value }))}
-                        className="w-full px-3 py-2 rounded-lg border border-border bg-background text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-amber-500/50"
-                      />
-                    </div>
+                    <input
+                      type="text"
+                      placeholder="CEP"
+                      value={addressForm.zipCode}
+                      onChange={(e) => setAddressForm((f) => ({ ...f, zipCode: e.target.value }))}
+                      className="w-full px-3 py-2 rounded-lg border border-border bg-background text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-amber-500/50"
+                    />
+                    <input
+                      type="text"
+                      placeholder="Endereco *"
+                      value={addressForm.address}
+                      onChange={(e) => setAddressForm((f) => ({ ...f, address: e.target.value }))}
+                      className="w-full px-3 py-2 rounded-lg border border-border bg-background text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-amber-500/50"
+                    />
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <input
                         type="text"
@@ -449,8 +412,10 @@ export default function CartPage() {
                     <div className="flex justify-end">
                       <button
                         onClick={handleAddAddress}
-                        className="px-4 py-2 bg-amber-500 text-noir-950 text-sm font-medium rounded-lg hover:bg-amber-400 transition-colors"
+                        disabled={isSavingAddress}
+                        className="px-4 py-2 bg-amber-500 text-noir-950 text-sm font-medium rounded-lg hover:bg-amber-400 disabled:opacity-50 transition-colors flex items-center gap-2"
                       >
+                        {isSavingAddress && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                         Salvar endereco
                       </button>
                     </div>
@@ -464,12 +429,15 @@ export default function CartPage() {
                   </p>
                 ) : (
                   <div className="space-y-2">
-                    {addresses.map((addr) => (
-                      <button
-                        key={addr.id}
-                        onClick={() => setSelectedAddressId(addr.id)}
-                        className={`w-full text-left p-4 rounded-lg border transition-all ${
-                          selectedAddressId === addr.id
+                    {addresses.map((addr, index) => (
+                      <div
+                        key={index}
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => setSelectedAddressIndex(index)}
+                        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') setSelectedAddressIndex(index); }}
+                        className={`w-full text-left p-4 rounded-lg border transition-all cursor-pointer ${
+                          selectedAddressIndex === index
                             ? 'border-amber-500 bg-amber-500/5'
                             : 'border-border hover:border-amber-500/30 hover:bg-secondary/50'
                         }`}
@@ -478,23 +446,18 @@ export default function CartPage() {
                           <div className="flex items-start gap-3 min-w-0">
                             <div
                               className={`mt-0.5 w-4 h-4 rounded-full border-2 shrink-0 flex items-center justify-center transition-colors ${
-                                selectedAddressId === addr.id
+                                selectedAddressIndex === index
                                   ? 'border-amber-500'
                                   : 'border-muted-foreground/30'
                               }`}
                             >
-                              {selectedAddressId === addr.id && (
+                              {selectedAddressIndex === index && (
                                 <div className="w-2 h-2 rounded-full bg-amber-500" />
                               )}
                             </div>
                             <div className="min-w-0">
-                              {addr.label && (
-                                <p className="text-xs font-semibold text-amber-500 uppercase tracking-wider mb-0.5">
-                                  {addr.label}
-                                </p>
-                              )}
                               <p className="text-sm text-foreground">
-                                {addr.street}, {addr.number}
+                                {addr.address}
                                 {addr.complement ? ` - ${addr.complement}` : ''}
                               </p>
                               <p className="text-xs text-muted-foreground mt-0.5">
@@ -508,15 +471,16 @@ export default function CartPage() {
                           <button
                             onClick={(e) => {
                               e.stopPropagation();
-                              handleRemoveAddress(addr.id);
+                              handleRemoveAddress(index);
                             }}
-                            className="p-1 text-muted-foreground/40 hover:text-red-400 transition-colors shrink-0"
+                            disabled={isSavingAddress}
+                            className="p-1 text-muted-foreground/40 hover:text-red-400 disabled:opacity-40 transition-colors shrink-0"
                             title="Remover endereco"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
                         </div>
-                      </button>
+                      </div>
                     ))}
                   </div>
                 )}
@@ -546,13 +510,13 @@ export default function CartPage() {
                   </div>
                 </div>
 
-                {selectedAddressId && (
+                {addresses.length > 0 && (
                   <div className="mt-4 p-3 rounded-lg bg-secondary/50 border border-border">
                     <p className="text-xs text-muted-foreground flex items-center gap-1.5">
                       <CheckCircle className="w-3.5 h-3.5 text-emerald-500" />
                       Entregar em:
                       <span className="font-medium text-foreground">
-                        {addresses.find((a) => a.id === selectedAddressId)?.label || 'Endereco selecionado'}
+                        {addresses[selectedAddressIndex]?.address || 'Endereco selecionado'}
                       </span>
                     </p>
                   </div>
@@ -560,7 +524,7 @@ export default function CartPage() {
 
                 <button
                   onClick={handleSubmit}
-                  disabled={isLoading || items.length === 0 || !selectedAddressId}
+                  disabled={isLoading || items.length === 0 || addresses.length === 0}
                   className="w-full mt-5 flex items-center justify-center gap-2.5 px-6 py-3.5 bg-amber-500 text-noir-950 font-semibold rounded-xl hover:bg-amber-400 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed transition-all text-sm"
                 >
                   {isLoading ? (

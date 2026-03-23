@@ -13,7 +13,7 @@ export default function StoresListPage() {
 
   useEffect(() => {
     listActiveStores().then((result) => {
-      setStores(result);
+      setStores(result.items);
       setLoaded(true);
     });
   }, [listActiveStores]);

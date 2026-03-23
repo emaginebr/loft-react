@@ -5,11 +5,13 @@ import type {
   CategoryInfo,
   CategoryInsertInfo,
   CategoryUpdateInfo,
+  CollectionSegment,
+  GraphQLPaginationParams,
 } from '../types';
 
 interface CategoryContextType {
   isLoading: boolean;
-  list: (storeSlug: string) => Promise<CategoryInfo[]>;
+  list: (storeSlug: string, params?: GraphQLPaginationParams) => Promise<CollectionSegment<CategoryInfo>>;
   listActive: (storeSlug: string) => Promise<CategoryInfo[]>;
   getById: (storeSlug: string, categoryId: number) => Promise<CategoryInfo>;
   getBySlug: (storeSlug: string, categorySlug: string) => Promise<CategoryInfo>;
@@ -26,8 +28,8 @@ export const CategoryProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   const [isLoading, setIsLoading] = useState(false);
 
-  const list = useCallback(async (storeSlug: string): Promise<CategoryInfo[]> => {
-    return await service.list(storeSlug);
+  const list = useCallback(async (storeSlug: string, params?: GraphQLPaginationParams): Promise<CollectionSegment<CategoryInfo>> => {
+    return await service.list(storeSlug, params);
   }, [service]);
 
   const listActive = useCallback(async (storeSlug: string): Promise<CategoryInfo[]> => {

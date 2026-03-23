@@ -32,7 +32,7 @@ export default function StorefrontPage() {
   useEffect(() => {
     if (!storeSlug) return;
     listActiveCategories(storeSlug).then(setCategories);
-    listFeatured(storeSlug).then(setFeaturedProducts);
+    listFeatured(storeSlug).then((result) => setFeaturedProducts(result.items));
   }, [storeSlug, listActiveCategories, listFeatured]);
 
   if (!currentStore) {

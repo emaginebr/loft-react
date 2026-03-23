@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { cn } from '@/utils/cn';
 import { useProduct } from '@/contexts/ProductContext';
 import { useCategory } from '@/contexts/CategoryContext';
-import { ProductStatusEnum } from '@/types';
+import { ProductStatusEnum, ProductTypeEnum } from '@/types';
 import type { ProductInfo, CategoryInfo } from '@/types';
 import { Button } from '@/components/ui/button';
 import { FormField, TextAreaField } from '@/components/shared/FormField';
@@ -55,8 +55,8 @@ export const ProductForm: React.FC<ProductFormProps> = ({
 
   const loadCategories = useCallback(async () => {
     try {
-      const cats = await listCategories(storeSlug);
-      setCategories(cats);
+      const result = await listCategories(storeSlug);
+      setCategories(result.items);
     } catch {
       // silently fail
     }
@@ -107,6 +107,7 @@ export const ProductForm: React.FC<ProductFormProps> = ({
         limit: parseInt(form.limit) || 1,
         categoryId: form.categoryId ? parseInt(form.categoryId) : null,
         status: parseInt(form.status) as ProductStatusEnum,
+        productType: ProductTypeEnum.Physical,
         featured: form.featured,
       };
 

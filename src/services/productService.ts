@@ -6,24 +6,39 @@ import type {
   ProductUpdateInfo,
   ProductSearchParam,
   ProductListPagedResult,
+  CollectionSegment,
+  GraphQLPaginationParams,
 } from '../types';
 
-const PRODUCT_FIELDS = `
+/** Campos para listagens */
+const PRODUCT_LIST_FIELDS = `
   productId
   slug
   name
-  description
   price
-  status
-  featured
-  image
+  discount
   imageUrl
-  productImages { imageId image imageUrl sortOrder }
+  productImages { imageId imageUrl sortOrder }
 `;
 
-const PRODUCT_FIELDS_WITH_CATEGORY = `
-  ${PRODUCT_FIELDS}
+const PRODUCT_LIST_FIELDS_WITH_CATEGORY = `
+  ${PRODUCT_LIST_FIELDS}
   category { slug name }
+`;
+
+/** Campos completos para detalhe */
+const PRODUCT_DETAIL_FIELDS = `
+  productId
+  slug
+  name
+  price
+  discount
+  description
+  status
+  productType
+  featured
+  imageUrl
+  productImages { imageId imageUrl sortOrder }
 `;
 
 /** Maps GraphQL productImages field to ProductInfo.images */
@@ -59,82 +74,86 @@ export class ProductService {
   }
 
   /** Get product by slug (public, GraphQL) */
-  async getBySlug(productSlug: string, storeSlug?: string): Promise<ProductInfo> {
-    if (storeSlug) {
-      const data = await this.gql.query<{ storeBySlug: Array<{ products: ProductInfo[] }> }>(`
-        query ($storeSlug: String!) {
-          storeBySlug(slug: $storeSlug) {
-            products { ${PRODUCT_FIELDS} }
-          }
-        }
-      `, { storeSlug });
-      const products = mapProducts(data.storeBySlug?.[0]?.products ?? []);
-      const product = products.find((p) => p.slug === productSlug);
-      if (!product) {
-        throw new Error('Produto não encontrado');
-      }
-      return product;
-    }
-    const data = await this.gql.query<{ products: ProductInfo[] }>(`
+  async getBySlug(productSlug: string, _storeSlug?: string): Promise<ProductInfo> {
+    const data = await this.gql.query<{ products: CollectionSegment<ProductInfo> }>(`
       query ($slug: String!) {
-        products(where: { slug: { eq: $slug } }) { ${PRODUCT_FIELDS} }
+        products(where: { slug: { eq: $slug } }) {
+          items { ${PRODUCT_DETAIL_FIELDS} }
+        }
       }
     `, { slug: productSlug });
-    if (!data.products?.length) {
+    if (!data.products?.items?.length) {
       throw new Error('Produto não encontrado');
     }
-    return mapProduct(data.products[0]);
+    return mapProduct(data.products.items[0]);
   }
 
   /** Get product by ID (admin, GraphQL) */
   async getById(_storeSlug: string, productId: number): Promise<ProductInfo> {
-    const data = await this.gql.adminQuery<{ myProducts: ProductInfo[] }>(`
+    const data = await this.gql.adminQuery<{ myProducts: CollectionSegment<ProductInfo> }>(`
       query ($productId: Int!) {
-        myProducts(where: { productId: { eq: $productId } }) { ${PRODUCT_FIELDS} }
+        myProducts(where: { productId: { eq: $productId } }) {
+          items { ${PRODUCT_DETAIL_FIELDS} }
+        }
       }
     `, { productId });
-    if (!data.myProducts?.length) {
+    if (!data.myProducts?.items?.length) {
       throw new Error('Produto não encontrado');
     }
-    return mapProduct(data.myProducts[0]);
+    return mapProduct(data.myProducts.items[0]);
   }
 
   /** List featured products (public, GraphQL) */
-  async listFeatured(storeSlug: string, limit: number = 6): Promise<ProductInfo[]> {
-    const data = await this.gql.query<{ featuredProducts: ProductInfo[] }>(`
-      query ($storeSlug: String!) {
-        featuredProducts(storeSlug: $storeSlug) { ${PRODUCT_FIELDS_WITH_CATEGORY} }
+  async listFeatured(storeSlug: string, limit: number = 6): Promise<CollectionSegment<ProductInfo>> {
+    const data = await this.gql.query<{ featuredProducts: CollectionSegment<ProductInfo> }>(`
+      query ($storeSlug: String!, $take: Int) {
+        featuredProducts(storeSlug: $storeSlug, take: $take) {
+          items { ${PRODUCT_LIST_FIELDS} }
+          pageInfo { hasNextPage hasPreviousPage }
+          totalCount
+        }
       }
-    `, { storeSlug });
-    const products = mapProducts(data.featuredProducts ?? []);
-    return products.slice(0, limit);
+    `, { storeSlug, take: limit });
+    const segment = data.featuredProducts;
+    segment.items = mapProducts(segment.items ?? []);
+    return segment;
   }
 
   /** List active products (public, GraphQL) */
-  async listActive(storeSlug: string, categorySlug?: string): Promise<ProductInfo[]> {
-    const data = await this.gql.query<{ storeBySlug: Array<{ products: ProductInfo[] }> }>(`
-      query ($storeSlug: String!) {
-        storeBySlug(slug: $storeSlug) {
-          products { ${PRODUCT_FIELDS_WITH_CATEGORY} }
+  async listActive(storeSlug: string, categorySlug?: string, params?: GraphQLPaginationParams): Promise<CollectionSegment<ProductInfo>> {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- dynamic where filter
+    const where: any = { store: { slug: { eq: storeSlug } } };
+    if (categorySlug) {
+      where.category = { slug: { eq: categorySlug } };
+    }
+    const data = await this.gql.query<{ products: CollectionSegment<ProductInfo> }>(`
+      query ($where: ProductFilterInput, $skip: Int, $take: Int) {
+        products(where: $where, order: { name: ASC }, skip: $skip, take: $take) {
+          items { ${PRODUCT_LIST_FIELDS_WITH_CATEGORY} }
+          pageInfo { hasNextPage hasPreviousPage }
+          totalCount
         }
       }
-    `, { storeSlug });
-    let products = mapProducts(data.storeBySlug?.[0]?.products ?? []);
-    if (categorySlug) {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any -- category comes from GraphQL projection
-      products = products.filter((p) => (p as any).category?.slug === categorySlug);
-    }
-    return products.sort((a, b) => a.name.localeCompare(b.name));
+    `, { where, skip: params?.skip ?? 0, take: params?.take ?? 50 });
+    const segment = data.products;
+    segment.items = mapProducts(segment.items ?? []);
+    return segment;
   }
 
   /** List all products for admin (GraphQL) */
-  async list(storeSlug: string): Promise<ProductInfo[]> {
-    const data = await this.gql.adminQuery<{ myProducts: ProductInfo[] }>(`
-      query ($storeSlug: String!) {
-        myProducts(where: { store: { slug: { eq: $storeSlug } } }, order: { name: ASC }) { ${PRODUCT_FIELDS} }
+  async list(storeSlug: string, params?: GraphQLPaginationParams): Promise<CollectionSegment<ProductInfo>> {
+    const data = await this.gql.adminQuery<{ myProducts: CollectionSegment<ProductInfo> }>(`
+      query ($storeSlug: String!, $skip: Int, $take: Int) {
+        myProducts(where: { store: { slug: { eq: $storeSlug } } }, order: { name: ASC }, skip: $skip, take: $take) {
+          items { ${PRODUCT_LIST_FIELDS} }
+          pageInfo { hasNextPage hasPreviousPage }
+          totalCount
+        }
       }
-    `, { storeSlug });
-    return mapProducts(data.myProducts ?? []);
+    `, { storeSlug, skip: params?.skip ?? 0, take: params?.take ?? 50 });
+    const segment = data.myProducts;
+    segment.items = mapProducts(segment.items ?? []);
+    return segment;
   }
 
   /** Create a new product (REST) */

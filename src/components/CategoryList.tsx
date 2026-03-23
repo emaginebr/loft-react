@@ -31,7 +31,7 @@ export const CategoryList: React.FC<CategoryListProps> = ({
     setLoading(true);
     try {
       const result = await list(storeSlug);
-      setCategories(result);
+      setCategories(result.items);
     } finally {
       setLoading(false);
     }

@@ -4,6 +4,8 @@ import type {
   StoreInfo,
   StoreInsertInfo,
   StoreUpdateInfo,
+  CollectionSegment,
+  GraphQLPaginationParams,
 } from '../types';
 
 const STORE_FIELDS = `
@@ -34,10 +36,16 @@ export class StoreService {
   }
 
   /** List active stores (public, GraphQL) */
-  async listActive(): Promise<StoreInfo[]> {
-    const data = await this.gql.query<{ stores: StoreInfo[] }>(`{
-      stores { ${STORE_FIELDS} }
-    }`);
+  async listActive(params?: GraphQLPaginationParams): Promise<CollectionSegment<StoreInfo>> {
+    const data = await this.gql.query<{ stores: CollectionSegment<StoreInfo> }>(`
+      query ($skip: Int, $take: Int) {
+        stores(skip: $skip, take: $take) {
+          items { ${STORE_FIELDS} }
+          pageInfo { hasNextPage hasPreviousPage }
+          totalCount
+        }
+      }
+    `, { skip: params?.skip ?? 0, take: params?.take ?? 50 });
     return data.stores;
   }
 
@@ -55,24 +63,32 @@ export class StoreService {
   }
 
   /** List all stores for the authenticated user (admin, GraphQL) */
-  async list(): Promise<StoreInfo[]> {
-    const data = await this.gql.adminQuery<{ myStores: StoreInfo[] }>(`{
-      myStores { ${STORE_FIELDS_ADMIN} }
-    }`);
+  async list(params?: GraphQLPaginationParams): Promise<CollectionSegment<StoreInfo>> {
+    const data = await this.gql.adminQuery<{ myStores: CollectionSegment<StoreInfo> }>(`
+      query ($skip: Int, $take: Int) {
+        myStores(skip: $skip, take: $take) {
+          items { ${STORE_FIELDS_ADMIN} }
+          pageInfo { hasNextPage hasPreviousPage }
+          totalCount
+        }
+      }
+    `, { skip: params?.skip ?? 0, take: params?.take ?? 50 });
     return data.myStores;
   }
 
   /** Get store by ID (admin, GraphQL) */
   async getById(storeId: number): Promise<StoreInfo> {
-    const data = await this.gql.adminQuery<{ myStores: StoreInfo[] }>(`
+    const data = await this.gql.adminQuery<{ myStores: CollectionSegment<StoreInfo> }>(`
       query ($storeId: Int!) {
-        myStores(where: { storeId: { eq: $storeId } }) { ${STORE_FIELDS_ADMIN} }
+        myStores(where: { storeId: { eq: $storeId } }) {
+          items { ${STORE_FIELDS_ADMIN} }
+        }
       }
     `, { storeId });
-    if (!data.myStores?.length) {
+    if (!data.myStores?.items?.length) {
       throw new Error('Loja não encontrada');
     }
-    return data.myStores[0];
+    return data.myStores.items[0];
   }
 
   /** Create a new store (REST) */

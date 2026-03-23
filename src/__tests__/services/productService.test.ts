@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { ProductService } from '@/services/productService';
 import type { AxiosInstance } from 'axios';
-import { ProductStatusEnum } from '@/types';
+import { ProductStatusEnum, ProductTypeEnum } from '@/types';
 import type { ProductInfo, ProductInsertInfo, ProductUpdateInfo } from '@/types';
 
 function createMockClient() {
@@ -17,7 +17,6 @@ const mockProduct: ProductInfo = {
   storeId: 1,
   categoryId: 1,
   slug: 'test-product',
-  image: 'img.png',
   imageUrl: 'https://cdn.example.com/img.png',
   name: 'Test Product',
   description: 'A test product',
@@ -26,11 +25,20 @@ const mockProduct: ProductInfo = {
   frequency: 30,
   limit: 5,
   status: ProductStatusEnum.Active,
+  productType: ProductTypeEnum.Physical,
   featured: true,
   createdAt: '2026-01-01T00:00:00Z',
   updatedAt: '2026-01-01T00:00:00Z',
   images: [],
 };
+
+function segment<T>(items: T[], totalCount?: number) {
+  return {
+    items,
+    pageInfo: { hasNextPage: false, hasPreviousPage: false },
+    totalCount: totalCount ?? items.length,
+  };
+}
 
 describe('ProductService', () => {
   let client: ReturnType<typeof createMockClient>;
@@ -57,7 +65,7 @@ describe('ProductService', () => {
   });
 
   describe('getBySlug (GraphQL)', () => {
-    it('finds product by slug within store', async () => {
+    it('finds product by slug', async () => {
       const productWithImages = {
         ...mockProduct,
         images: undefined,
@@ -65,7 +73,7 @@ describe('ProductService', () => {
       };
       (client.post as ReturnType<typeof vi.fn>).mockResolvedValue({
         data: {
-          data: { storeBySlug: [{ products: [productWithImages] }] },
+          data: { products: segment([productWithImages]) },
         },
       });
 
@@ -76,9 +84,9 @@ describe('ProductService', () => {
       expect(result.images).toHaveLength(1);
     });
 
-    it('throws when product not found within store', async () => {
+    it('throws when product not found', async () => {
       (client.post as ReturnType<typeof vi.fn>).mockResolvedValue({
-        data: { data: { storeBySlug: [{ products: [] }] } },
+        data: { data: { products: segment([]) } },
       });
 
       await expect(service.getBySlug('nonexistent', 'my-store')).rejects.toThrow(
@@ -88,7 +96,7 @@ describe('ProductService', () => {
 
     it('queries globally when no storeSlug', async () => {
       (client.post as ReturnType<typeof vi.fn>).mockResolvedValue({
-        data: { data: { products: [mockProduct] } },
+        data: { data: { products: segment([mockProduct]) } },
       });
 
       const result = await service.getBySlug('test-product');
@@ -97,7 +105,7 @@ describe('ProductService', () => {
 
     it('throws when product not found globally', async () => {
       (client.post as ReturnType<typeof vi.fn>).mockResolvedValue({
-        data: { data: { products: [] } },
+        data: { data: { products: segment([]) } },
       });
 
       await expect(service.getBySlug('nonexistent')).rejects.toThrow(
@@ -109,7 +117,7 @@ describe('ProductService', () => {
   describe('getById (admin GraphQL)', () => {
     it('returns product by ID', async () => {
       (client.post as ReturnType<typeof vi.fn>).mockResolvedValue({
-        data: { data: { myProducts: [mockProduct] } },
+        data: { data: { myProducts: segment([mockProduct]) } },
       });
 
       const result = await service.getById('my-store', 1);
@@ -118,7 +126,7 @@ describe('ProductService', () => {
 
     it('throws when not found', async () => {
       (client.post as ReturnType<typeof vi.fn>).mockResolvedValue({
-        data: { data: { myProducts: [] } },
+        data: { data: { myProducts: segment([]) } },
       });
 
       await expect(service.getById('my-store', 999)).rejects.toThrow(
@@ -129,81 +137,91 @@ describe('ProductService', () => {
 
   describe('listFeatured (GraphQL)', () => {
     it('returns featured products with default limit', async () => {
-      const products = Array.from({ length: 10 }, (_, i) => ({
+      const products = Array.from({ length: 6 }, (_, i) => ({
         ...mockProduct,
         productId: i + 1,
       }));
       (client.post as ReturnType<typeof vi.fn>).mockResolvedValue({
-        data: { data: { featuredProducts: products } },
+        data: { data: { featuredProducts: segment(products, 10) } },
       });
 
       const result = await service.listFeatured('my-store');
-      expect(result).toHaveLength(6);
+      expect(result.items).toHaveLength(6);
+      expect(result.totalCount).toBe(10);
     });
 
-    it('respects custom limit', async () => {
-      const products = Array.from({ length: 10 }, (_, i) => ({
+    it('respects custom limit via take variable', async () => {
+      const products = Array.from({ length: 3 }, (_, i) => ({
         ...mockProduct,
         productId: i + 1,
       }));
       (client.post as ReturnType<typeof vi.fn>).mockResolvedValue({
-        data: { data: { featuredProducts: products } },
+        data: { data: { featuredProducts: segment(products, 10) } },
       });
 
       const result = await service.listFeatured('my-store', 3);
-      expect(result).toHaveLength(3);
+      expect(result.items).toHaveLength(3);
+      expect(client.post).toHaveBeenCalledWith('/graphql', expect.objectContaining({
+        variables: expect.objectContaining({ take: 3 }),
+      }));
     });
   });
 
   describe('listActive (GraphQL)', () => {
-    it('returns products sorted by name', async () => {
+    it('returns products from top-level query', async () => {
       const products = [
-        { ...mockProduct, productId: 1, name: 'Zebra' },
-        { ...mockProduct, productId: 2, name: 'Apple' },
+        { ...mockProduct, productId: 1, name: 'Apple' },
+        { ...mockProduct, productId: 2, name: 'Zebra' },
       ];
       (client.post as ReturnType<typeof vi.fn>).mockResolvedValue({
-        data: { data: { storeBySlug: [{ products }] } },
+        data: { data: { products: segment(products) } },
       });
 
       const result = await service.listActive('my-store');
-      expect(result[0].name).toBe('Apple');
-      expect(result[1].name).toBe('Zebra');
+      expect(result.items).toHaveLength(2);
+      expect(result.totalCount).toBe(2);
     });
 
-    it('filters by categorySlug when provided', async () => {
+    it('passes category filter in where clause', async () => {
       const products = [
         { ...mockProduct, productId: 1, name: 'A', category: { slug: 'cat1', name: 'Cat1' } },
-        { ...mockProduct, productId: 2, name: 'B', category: { slug: 'cat2', name: 'Cat2' } },
       ];
       (client.post as ReturnType<typeof vi.fn>).mockResolvedValue({
-        data: { data: { storeBySlug: [{ products }] } },
+        data: { data: { products: segment(products) } },
       });
 
       const result = await service.listActive('my-store', 'cat1');
-      expect(result).toHaveLength(1);
-      expect(result[0].name).toBe('A');
+      expect(result.items).toHaveLength(1);
+      expect(client.post).toHaveBeenCalledWith('/graphql', expect.objectContaining({
+        variables: expect.objectContaining({
+          where: expect.objectContaining({
+            store: { slug: { eq: 'my-store' } },
+            category: { slug: { eq: 'cat1' } },
+          }),
+        }),
+      }));
     });
   });
 
   describe('list (admin GraphQL)', () => {
     it('queries admin endpoint', async () => {
       (client.post as ReturnType<typeof vi.fn>).mockResolvedValue({
-        data: { data: { myProducts: [mockProduct] } },
+        data: { data: { myProducts: segment([mockProduct]) } },
       });
 
       const result = await service.list('my-store');
 
       expect(client.post).toHaveBeenCalledWith('/graphql/admin', expect.any(Object));
-      expect(result).toHaveLength(1);
+      expect(result.items).toHaveLength(1);
     });
 
-    it('returns empty array when no products', async () => {
+    it('returns empty items when no products', async () => {
       (client.post as ReturnType<typeof vi.fn>).mockResolvedValue({
-        data: { data: { myProducts: null } },
+        data: { data: { myProducts: segment([]) } },
       });
 
       const result = await service.list('my-store');
-      expect(result).toEqual([]);
+      expect(result.items).toEqual([]);
     });
   });
 
@@ -220,6 +238,7 @@ describe('ProductService', () => {
         frequency: 30,
         limit: 10,
         status: ProductStatusEnum.Active,
+        productType: ProductTypeEnum.Physical,
         featured: false,
       };
       const result = await service.insert('my-store', insertData);
@@ -243,6 +262,7 @@ describe('ProductService', () => {
         frequency: 30,
         limit: 10,
         status: ProductStatusEnum.Active,
+        productType: ProductTypeEnum.Physical,
         featured: true,
       };
       const result = await service.update('my-store', updateData);
@@ -263,7 +283,7 @@ describe('ProductService', () => {
         ],
       };
       (client.post as ReturnType<typeof vi.fn>).mockResolvedValue({
-        data: { data: { products: [rawProduct] } },
+        data: { data: { products: segment([rawProduct]) } },
       });
 
       const result = await service.getBySlug('test-product');

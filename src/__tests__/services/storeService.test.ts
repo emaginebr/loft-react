@@ -22,6 +22,14 @@ const mockStore: StoreInfo = {
   status: StoreStatusEnum.Active,
 };
 
+function segment<T>(items: T[], totalCount?: number) {
+  return {
+    items,
+    pageInfo: { hasNextPage: false, hasPreviousPage: false },
+    totalCount: totalCount ?? items.length,
+  };
+}
+
 describe('StoreService', () => {
   let client: ReturnType<typeof createMockClient>;
   let service: StoreService;
@@ -32,15 +40,16 @@ describe('StoreService', () => {
   });
 
   describe('listActive (GraphQL)', () => {
-    it('queries public GraphQL and returns stores', async () => {
+    it('queries public GraphQL and returns stores segment', async () => {
       (client.post as ReturnType<typeof vi.fn>).mockResolvedValue({
-        data: { data: { stores: [mockStore] } },
+        data: { data: { stores: segment([mockStore]) } },
       });
 
       const result = await service.listActive();
 
       expect(client.post).toHaveBeenCalledWith('/graphql', expect.any(Object));
-      expect(result).toEqual([mockStore]);
+      expect(result.items).toEqual([mockStore]);
+      expect(result.totalCount).toBe(1);
     });
   });
 
@@ -66,22 +75,23 @@ describe('StoreService', () => {
   });
 
   describe('list (admin GraphQL)', () => {
-    it('queries admin GraphQL and returns user stores', async () => {
+    it('queries admin GraphQL and returns user stores segment', async () => {
       (client.post as ReturnType<typeof vi.fn>).mockResolvedValue({
-        data: { data: { myStores: [mockStore] } },
+        data: { data: { myStores: segment([mockStore]) } },
       });
 
       const result = await service.list();
 
       expect(client.post).toHaveBeenCalledWith('/graphql/admin', expect.any(Object));
-      expect(result).toEqual([mockStore]);
+      expect(result.items).toEqual([mockStore]);
+      expect(result.totalCount).toBe(1);
     });
   });
 
   describe('getById (admin GraphQL)', () => {
     it('returns store by ID', async () => {
       (client.post as ReturnType<typeof vi.fn>).mockResolvedValue({
-        data: { data: { myStores: [mockStore] } },
+        data: { data: { myStores: segment([mockStore]) } },
       });
 
       const result = await service.getById(1);
@@ -90,7 +100,7 @@ describe('StoreService', () => {
 
     it('throws when store not found', async () => {
       (client.post as ReturnType<typeof vi.fn>).mockResolvedValue({
-        data: { data: { myStores: [] } },
+        data: { data: { myStores: segment([]) } },
       });
 
       await expect(service.getById(999)).rejects.toThrow('Loja não encontrada');

@@ -13,6 +13,11 @@ export enum ProductStatusEnum {
   Expired = 3,
 }
 
+export enum ProductTypeEnum {
+  Physical = 1,
+  InfoProduct = 2,
+}
+
 export enum StoreStatusEnum {
   Inactive = 0,
   Active = 1,
@@ -33,7 +38,6 @@ export interface ProductInfo {
   storeId: number | null;
   categoryId: number | null;
   slug: string;
-  image: string;
   imageUrl: string;
   name: string;
   description: string;
@@ -42,6 +46,7 @@ export interface ProductInfo {
   frequency: number;
   limit: number;
   status: ProductStatusEnum;
+  productType: ProductTypeEnum;
   featured: boolean;
   createdAt: string;
   updatedAt: string;
@@ -58,6 +63,7 @@ export interface ProductInsertInfo {
   frequency: number;
   limit: number;
   status: ProductStatusEnum;
+  productType: ProductTypeEnum;
   featured: boolean;
 }
 
@@ -72,6 +78,7 @@ export interface ProductUpdateInfo {
   frequency: number;
   limit: number;
   status: ProductStatusEnum;
+  productType: ProductTypeEnum;
   featured: boolean;
 }
 
@@ -185,6 +192,29 @@ export interface StoreUserInfo {
 /** Data required to add a user to a store */
 export interface StoreUserInsertInfo {
   userId: number;
+}
+
+// ============================================================================
+// GraphQL Pagination Types
+// ============================================================================
+
+/** Informações de navegação da paginação offset-based */
+export interface CollectionSegmentInfo {
+  hasNextPage: boolean;
+  hasPreviousPage: boolean;
+}
+
+/** Resultado paginado do GraphQL (offset-based) */
+export interface CollectionSegment<T> {
+  items: T[];
+  pageInfo: CollectionSegmentInfo;
+  totalCount: number;
+}
+
+/** Parâmetros de paginação para queries GraphQL */
+export interface GraphQLPaginationParams {
+  skip?: number;
+  take?: number;
 }
 
 // ============================================================================

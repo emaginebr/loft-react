@@ -58,6 +58,7 @@ export { StoreUserList } from './components/StoreUserList';
 // Enums
 export {
   ProductStatusEnum,
+  ProductTypeEnum,
   StoreStatusEnum,
 } from './types';
 
@@ -82,6 +83,9 @@ export type {
   StoreUserInfo,
   StoreUserInsertInfo,
   ApiError,
+  CollectionSegmentInfo,
+  CollectionSegment,
+  GraphQLPaginationParams,
 } from './types';
 
 // Component Props Types

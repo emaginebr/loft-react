@@ -62,8 +62,8 @@ export default function ProductEditPage() {
 
   const loadCategories = useCallback(async () => {
     try {
-      const cats = await listCategories(slug);
-      setCategories(cats);
+      const result = await listCategories(slug);
+      setCategories(result.items);
     } catch { /* */ }
   }, [listCategories, slug]);
 
@@ -88,6 +88,7 @@ export default function ProductEditPage() {
         limit: parseInt(limit) || 1,
         categoryId: categoryId ? parseInt(categoryId) : null,
         status: parseInt(status) as ProductStatusEnum,
+        productType: product.productType,
         featured: product.featured ?? false,
       });
       setProduct(updated);

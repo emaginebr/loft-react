@@ -5,14 +5,16 @@ import type {
   StoreInfo,
   StoreInsertInfo,
   StoreUpdateInfo,
+  CollectionSegment,
+  GraphQLPaginationParams,
 } from '../types';
 
 interface StoreContextType {
   stores: StoreInfo[];
   currentStore: StoreInfo | null;
   isLoading: boolean;
-  listStores: () => Promise<StoreInfo[]>;
-  listActiveStores: () => Promise<StoreInfo[]>;
+  listStores: (params?: GraphQLPaginationParams) => Promise<CollectionSegment<StoreInfo>>;
+  listActiveStores: (params?: GraphQLPaginationParams) => Promise<CollectionSegment<StoreInfo>>;
   getStoreById: (storeId: number) => Promise<StoreInfo>;
   getStoreBySlug: (storeSlug: string) => Promise<StoreInfo>;
   insertStore: (data: StoreInsertInfo) => Promise<StoreInfo>;
@@ -33,12 +35,12 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [currentStore, setCurrentStore] = useState<StoreInfo | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
-  const listStores = useCallback(async (): Promise<StoreInfo[]> => {
-    return await service.list();
+  const listStores = useCallback(async (params?: GraphQLPaginationParams): Promise<CollectionSegment<StoreInfo>> => {
+    return await service.list(params);
   }, [service]);
 
-  const listActiveStores = useCallback(async (): Promise<StoreInfo[]> => {
-    return await service.listActive();
+  const listActiveStores = useCallback(async (params?: GraphQLPaginationParams): Promise<CollectionSegment<StoreInfo>> => {
+    return await service.listActive(params);
   }, [service]);
 
   const getStoreById = useCallback(async (storeId: number): Promise<StoreInfo> => {
@@ -105,7 +107,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setIsLoading(true);
     try {
       const result = await service.list();
-      setStores(result);
+      setStores(result.items);
     } finally {
       setIsLoading(false);
     }

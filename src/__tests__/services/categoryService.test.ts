@@ -19,6 +19,14 @@ const mockCategory: CategoryInfo = {
   productCount: 5,
 };
 
+function segment<T>(items: T[], totalCount?: number) {
+  return {
+    items,
+    pageInfo: { hasNextPage: false, hasPreviousPage: false },
+    totalCount: totalCount ?? items.length,
+  };
+}
+
 describe('CategoryService', () => {
   let client: ReturnType<typeof createMockClient>;
   let service: CategoryService;
@@ -70,21 +78,22 @@ describe('CategoryService', () => {
   });
 
   describe('list (admin GraphQL)', () => {
-    it('queries admin endpoint', async () => {
+    it('queries admin endpoint with myCategories', async () => {
       (client.post as ReturnType<typeof vi.fn>).mockResolvedValue({
-        data: { data: { myStores: [{ categories: [mockCategory] }] } },
+        data: { data: { myCategories: segment([mockCategory]) } },
       });
 
       const result = await service.list('my-store');
       expect(client.post).toHaveBeenCalledWith('/graphql/admin', expect.any(Object));
-      expect(result).toEqual([mockCategory]);
+      expect(result.items).toEqual([mockCategory]);
+      expect(result.totalCount).toBe(1);
     });
   });
 
   describe('getById (admin GraphQL)', () => {
     it('returns category by ID', async () => {
       (client.post as ReturnType<typeof vi.fn>).mockResolvedValue({
-        data: { data: { myCategories: [mockCategory] } },
+        data: { data: { myCategories: segment([mockCategory]) } },
       });
 
       const result = await service.getById('my-store', 1);
@@ -93,7 +102,7 @@ describe('CategoryService', () => {
 
     it('throws when not found', async () => {
       (client.post as ReturnType<typeof vi.fn>).mockResolvedValue({
-        data: { data: { myCategories: [] } },
+        data: { data: { myCategories: segment([]) } },
       });
 
       await expect(service.getById('my-store', 999)).rejects.toThrow(
