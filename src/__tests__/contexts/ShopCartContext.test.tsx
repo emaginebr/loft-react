@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import React from 'react';
-import { ShopCarProvider, useShopCar } from '@/contexts/ShopCarContext';
+import { ShopCartProvider, useShopCart } from '@/contexts/ShopCartContext';
 import { ProductStatusEnum } from '@/types';
 import type { ProductInfo } from '@/types';
 
@@ -20,7 +20,6 @@ function makeProduct(id: number, overrides?: Partial<ProductInfo>): ProductInfo 
     storeId: 1,
     categoryId: 1,
     slug: `product-${id}`,
-    image: 'img.png',
     imageUrl: 'https://cdn.example.com/img.png',
     name: `Product ${id}`,
     description: 'Test',
@@ -38,10 +37,10 @@ function makeProduct(id: number, overrides?: Partial<ProductInfo>): ProductInfo 
 }
 
 function wrapper({ children }: { children: React.ReactNode }) {
-  return <ShopCarProvider>{children}</ShopCarProvider>;
+  return <ShopCartProvider>{children}</ShopCartProvider>;
 }
 
-describe('ShopCarContext', () => {
+describe('ShopCartContext', () => {
   beforeEach(() => {
     vi.mocked(localStorage.getItem).mockReturnValue(null);
     vi.mocked(localStorage.setItem).mockClear();
@@ -49,12 +48,12 @@ describe('ShopCarContext', () => {
 
   it('throws when used outside provider', () => {
     expect(() => {
-      renderHook(() => useShopCar());
-    }).toThrow('useShopCar must be used within a ShopCarProvider');
+      renderHook(() => useShopCart());
+    }).toThrow('useShopCart must be used within a ShopCartProvider');
   });
 
   it('starts with empty cart', () => {
-    const { result } = renderHook(() => useShopCar(), { wrapper });
+    const { result } = renderHook(() => useShopCart(), { wrapper });
 
     expect(result.current.items).toEqual([]);
     expect(result.current.itemCount).toBe(0);
@@ -63,7 +62,7 @@ describe('ShopCarContext', () => {
 
   describe('addItem', () => {
     it('adds a new product to cart', () => {
-      const { result } = renderHook(() => useShopCar(), { wrapper });
+      const { result } = renderHook(() => useShopCart(), { wrapper });
       const product = makeProduct(1);
 
       act(() => {
@@ -77,7 +76,7 @@ describe('ShopCarContext', () => {
     });
 
     it('increments quantity when adding existing product', () => {
-      const { result } = renderHook(() => useShopCar(), { wrapper });
+      const { result } = renderHook(() => useShopCart(), { wrapper });
       const product = makeProduct(1);
 
       act(() => {
@@ -93,7 +92,7 @@ describe('ShopCarContext', () => {
     });
 
     it('defaults to quantity 1', () => {
-      const { result } = renderHook(() => useShopCar(), { wrapper });
+      const { result } = renderHook(() => useShopCart(), { wrapper });
 
       act(() => {
         result.current.addItem(makeProduct(1));
@@ -103,7 +102,7 @@ describe('ShopCarContext', () => {
     });
 
     it('handles multiple different products', () => {
-      const { result } = renderHook(() => useShopCar(), { wrapper });
+      const { result } = renderHook(() => useShopCart(), { wrapper });
 
       act(() => {
         result.current.addItem(makeProduct(1), 2);
@@ -117,7 +116,7 @@ describe('ShopCarContext', () => {
 
   describe('removeItem', () => {
     it('removes a product from cart', () => {
-      const { result } = renderHook(() => useShopCar(), { wrapper });
+      const { result } = renderHook(() => useShopCart(), { wrapper });
 
       act(() => {
         result.current.addItem(makeProduct(1), 2);
@@ -133,7 +132,7 @@ describe('ShopCarContext', () => {
     });
 
     it('does nothing when product not in cart', () => {
-      const { result } = renderHook(() => useShopCar(), { wrapper });
+      const { result } = renderHook(() => useShopCart(), { wrapper });
 
       act(() => {
         result.current.addItem(makeProduct(1));
@@ -148,7 +147,7 @@ describe('ShopCarContext', () => {
 
   describe('updateQuantity', () => {
     it('updates quantity of existing item', () => {
-      const { result } = renderHook(() => useShopCar(), { wrapper });
+      const { result } = renderHook(() => useShopCart(), { wrapper });
 
       act(() => {
         result.current.addItem(makeProduct(1), 2);
@@ -162,7 +161,7 @@ describe('ShopCarContext', () => {
     });
 
     it('removes item when quantity is 0', () => {
-      const { result } = renderHook(() => useShopCar(), { wrapper });
+      const { result } = renderHook(() => useShopCart(), { wrapper });
 
       act(() => {
         result.current.addItem(makeProduct(1), 2);
@@ -176,7 +175,7 @@ describe('ShopCarContext', () => {
     });
 
     it('removes item when quantity is negative', () => {
-      const { result } = renderHook(() => useShopCar(), { wrapper });
+      const { result } = renderHook(() => useShopCart(), { wrapper });
 
       act(() => {
         result.current.addItem(makeProduct(1), 2);
@@ -191,7 +190,7 @@ describe('ShopCarContext', () => {
 
   describe('clearCart', () => {
     it('removes all items', () => {
-      const { result } = renderHook(() => useShopCar(), { wrapper });
+      const { result } = renderHook(() => useShopCart(), { wrapper });
 
       act(() => {
         result.current.addItem(makeProduct(1), 2);
@@ -208,14 +207,14 @@ describe('ShopCarContext', () => {
 
   describe('localStorage persistence', () => {
     it('saves cart to localStorage on change', () => {
-      const { result } = renderHook(() => useShopCar(), { wrapper });
+      const { result } = renderHook(() => useShopCart(), { wrapper });
 
       act(() => {
         result.current.addItem(makeProduct(1), 2);
       });
 
       expect(localStorage.setItem).toHaveBeenCalledWith(
-        'lofn_shopcar',
+        'lofn_shopcart',
         expect.any(String)
       );
     });
@@ -226,7 +225,7 @@ describe('ShopCarContext', () => {
       ];
       vi.mocked(localStorage.getItem).mockReturnValue(JSON.stringify(savedItems));
 
-      const { result } = renderHook(() => useShopCar(), { wrapper });
+      const { result } = renderHook(() => useShopCart(), { wrapper });
 
       expect(result.current.items).toHaveLength(1);
       expect(result.current.items[0].product.productId).toBe(5);
@@ -236,7 +235,7 @@ describe('ShopCarContext', () => {
     it('handles corrupted localStorage gracefully', () => {
       vi.mocked(localStorage.getItem).mockReturnValue('invalid-json{{{');
 
-      const { result } = renderHook(() => useShopCar(), { wrapper });
+      const { result } = renderHook(() => useShopCart(), { wrapper });
 
       expect(result.current.items).toEqual([]);
     });

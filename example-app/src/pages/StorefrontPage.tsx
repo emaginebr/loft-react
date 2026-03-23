@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import { useAuth } from 'nauth-react';
-import { useStore, useCategory, useProduct, useShopCar } from 'lofn-react';
+import { useStore, useCategory, useProduct, useShopCart } from 'lofn-react';
 import type { CategoryInfo, ProductInfo } from 'lofn-react';
 import { ShoppingCart, Search, Heart, ArrowRight, Hexagon, Loader2, Settings } from 'lucide-react';
 import { storeRoute, ROUTES } from '../lib/constants';
@@ -16,7 +16,7 @@ export default function StorefrontPage() {
   const { getStoreBySlug, setCurrentStore, currentStore } = useStore();
   const { listActive: listActiveCategories } = useCategory();
   const { listFeatured } = useProduct();
-  const { itemCount } = useShopCar();
+  const { itemCount } = useShopCart();
   const navigate = useNavigate();
   const [categories, setCategories] = useState<CategoryInfo[]>([]);
   const [featuredProducts, setFeaturedProducts] = useState<ProductInfo[]>([]);

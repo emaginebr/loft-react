@@ -134,18 +134,29 @@ export interface CategoryUpdateInfo {
 }
 
 // ============================================================================
-// ShopCar Types
+// ShopCart Types
 // ============================================================================
 
+/** Shopping cart delivery address */
+export interface ShopCartAddressInfo {
+  zipCode: string;
+  address: string;
+  complement?: string;
+  neighborhood: string;
+  city: string;
+  state: string;
+}
+
 /** Shopping cart information */
-export interface ShopCarInfo {
+export interface ShopCartInfo {
   user: UserInfo;
-  items: ShopCarItemInfo[];
+  address: ShopCartAddressInfo;
+  items: ShopCartItemInfo[];
   createdAt: string;
 }
 
 /** Shopping cart item information */
-export interface ShopCarItemInfo {
+export interface ShopCartItemInfo {
   product: ProductInfo;
   quantity: number;
 }
@@ -262,8 +273,8 @@ export const API_ENDPOINTS = {
   IMAGE_LIST: '/image/list',
   IMAGE_DELETE: '/image/delete',
 
-  // ShopCar
-  SHOPCAR_INSERT: '/shopcar/insert',
+  // ShopCart
+  SHOPCART_INSERT: '/shopcart/insert',
 
   // Store (mutations only — queries via GraphQL)
   STORE_INSERT: '/store/insert',

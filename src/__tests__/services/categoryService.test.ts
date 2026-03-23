@@ -39,7 +39,7 @@ describe('CategoryService', () => {
   describe('listActive (GraphQL)', () => {
     it('returns categories for a store', async () => {
       (client.post as ReturnType<typeof vi.fn>).mockResolvedValue({
-        data: { data: { storeBySlug: [{ categories: [mockCategory] }] } },
+        data: { data: { categories: segment([mockCategory]) } },
       });
 
       const result = await service.listActive('my-store');
@@ -48,7 +48,7 @@ describe('CategoryService', () => {
 
     it('returns empty array when store not found', async () => {
       (client.post as ReturnType<typeof vi.fn>).mockResolvedValue({
-        data: { data: { storeBySlug: [] } },
+        data: { data: { categories: segment([]) } },
       });
 
       const result = await service.listActive('nonexistent');
@@ -59,7 +59,7 @@ describe('CategoryService', () => {
   describe('getBySlug (GraphQL)', () => {
     it('returns category by slug', async () => {
       (client.post as ReturnType<typeof vi.fn>).mockResolvedValue({
-        data: { data: { storeBySlug: [{ categories: [mockCategory] }] } },
+        data: { data: { categories: segment([mockCategory]) } },
       });
 
       const result = await service.getBySlug('my-store', 'electronics');
@@ -68,7 +68,7 @@ describe('CategoryService', () => {
 
     it('throws when category not found', async () => {
       (client.post as ReturnType<typeof vi.fn>).mockResolvedValue({
-        data: { data: { storeBySlug: [{ categories: [] }] } },
+        data: { data: { categories: segment([]) } },
       });
 
       await expect(service.getBySlug('my-store', 'nonexistent')).rejects.toThrow(

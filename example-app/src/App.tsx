@@ -6,7 +6,7 @@ import {
   ProductProvider,
   CategoryProvider,
   ImageProvider,
-  ShopCarProvider,
+  ShopCartProvider,
   StoreUserProvider,
 } from 'lofn-react';
 import { Toaster } from 'sonner';
@@ -25,6 +25,7 @@ import StorefrontPage from './pages/StorefrontPage';
 import CategoryPage from './pages/CategoryPage';
 import ProductPage from './pages/ProductPage';
 import CartPage from './pages/CartPage';
+import OrderConfirmationPage from './pages/OrderConfirmationPage';
 import DashboardPage from './pages/admin/DashboardPage';
 import ProductsPage from './pages/admin/ProductsPage';
 import ProductEditPage from './pages/admin/ProductEditPage';
@@ -53,7 +54,7 @@ function App() {
             <ProductProvider>
               <CategoryProvider>
                 <ImageProvider>
-                  <ShopCarProvider>
+                  <ShopCartProvider>
                     <StoreUserProvider>
                       <Toaster position="bottom-right" richColors />
                       <Routes>
@@ -82,6 +83,9 @@ function App() {
                         {/* /:storeSlug/cart — carrinho de compras */}
                         <Route path="/:storeSlug/cart" element={<CartPage />} />
 
+                        {/* /:storeSlug/order-confirmation — confirmacao do pedido */}
+                        <Route path="/:storeSlug/order-confirmation" element={<OrderConfirmationPage />} />
+
                         {/* /:storeSlug/:categorySlug — produtos da categoria */}
                         <Route path="/:storeSlug/:categorySlug" element={<CategoryPage />} />
 
@@ -103,7 +107,7 @@ function App() {
                         <Route path="*" element={<Navigate to={ROUTES.STORES} replace />} />
                       </Routes>
                     </StoreUserProvider>
-                  </ShopCarProvider>
+                  </ShopCartProvider>
                 </ImageProvider>
               </CategoryProvider>
             </ProductProvider>

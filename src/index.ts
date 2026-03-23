@@ -12,7 +12,7 @@ export { StoreProvider, useStore } from './contexts/StoreContext';
 export { ProductProvider, useProduct } from './contexts/ProductContext';
 export { CategoryProvider, useCategory } from './contexts/CategoryContext';
 export { ImageProvider, useImage } from './contexts/ImageContext';
-export { ShopCarProvider, useShopCar } from './contexts/ShopCarContext';
+export { ShopCartProvider, useShopCart } from './contexts/ShopCartContext';
 export { StoreUserProvider, useStoreUser } from './contexts/StoreUserContext';
 
 // Services
@@ -20,7 +20,7 @@ export { createApiClient } from './services/apiClient';
 export { ProductService } from './services/productService';
 export { CategoryService } from './services/categoryService';
 export { ImageService } from './services/imageService';
-export { ShopCarService } from './services/shopCarService';
+export { ShopCartService } from './services/shopCartService';
 export { StoreService } from './services/storeService';
 export { StoreUserService } from './services/storeUserService';
 export { GraphQLClient } from './services/graphqlClient';
@@ -75,8 +75,9 @@ export type {
   CategoryInfo,
   CategoryInsertInfo,
   CategoryUpdateInfo,
-  ShopCarInfo,
-  ShopCarItemInfo,
+  ShopCartAddressInfo,
+  ShopCartInfo,
+  ShopCartItemInfo,
   StoreInfo,
   StoreInsertInfo,
   StoreUpdateInfo,

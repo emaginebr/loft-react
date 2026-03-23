@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import { useAuth } from 'nauth-react';
-import { useStore, useCategory, useProduct, useShopCar } from 'lofn-react';
+import { useStore, useCategory, useProduct, useShopCart } from 'lofn-react';
 import type { CategoryInfo, ProductInfo } from 'lofn-react';
 import { ShoppingCart, Heart, ChevronLeft, Hexagon, Loader2, Settings, Search } from 'lucide-react';
 import { storeRoute, ROUTES } from '../lib/constants';
@@ -18,7 +18,7 @@ export default function CategoryPage() {
   const { getStoreBySlug, setCurrentStore, currentStore } = useStore();
   const { getBySlug: getCategoryBySlug } = useCategory();
   const { listActive } = useProduct();
-  const { itemCount } = useShopCar();
+  const { itemCount } = useShopCart();
   const navigate = useNavigate();
 
   const [category, setCategory] = useState<CategoryInfo | null>(null);

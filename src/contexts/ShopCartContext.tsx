@@ -1,24 +1,24 @@
 import React, { createContext, useContext, useState, useCallback, useMemo, useEffect } from 'react';
 import { useLofnClient } from './LofnContext';
-import { ShopCarService } from '../services/shopCarService';
-import type { ShopCarInfo, ShopCarItemInfo, ProductInfo } from '../types';
+import { ShopCartService } from '../services/shopCartService';
+import type { ShopCartInfo, ShopCartItemInfo, ProductInfo } from '../types';
 
-const STORAGE_KEY = 'lofn_shopcar';
+const STORAGE_KEY = 'lofn_shopcart';
 
-interface ShopCarContextType {
+interface ShopCartContextType {
   isLoading: boolean;
-  items: ShopCarItemInfo[];
+  items: ShopCartItemInfo[];
   itemCount: number;
   addItem: (product: ProductInfo, quantity?: number) => void;
   removeItem: (productId: number) => void;
   updateQuantity: (productId: number, quantity: number) => void;
   clearCart: () => void;
-  insert: (data: ShopCarInfo) => Promise<ShopCarInfo>;
+  insert: (data: ShopCartInfo) => Promise<ShopCartInfo>;
 }
 
-const ShopCarContext = createContext<ShopCarContextType | undefined>(undefined);
+const ShopCartContext = createContext<ShopCartContextType | undefined>(undefined);
 
-function loadCartFromStorage(): ShopCarItemInfo[] {
+function loadCartFromStorage(): ShopCartItemInfo[] {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) return JSON.parse(raw);
@@ -26,18 +26,18 @@ function loadCartFromStorage(): ShopCarItemInfo[] {
   return [];
 }
 
-function saveCartToStorage(items: ShopCarItemInfo[]) {
+function saveCartToStorage(items: ShopCartItemInfo[]) {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
   } catch { /* ignore */ }
 }
 
-export const ShopCarProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+export const ShopCartProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const client = useLofnClient();
-  const service = useMemo(() => new ShopCarService(client), [client]);
+  const service = useMemo(() => new ShopCartService(client), [client]);
 
   const [isLoading, setIsLoading] = useState(false);
-  const [items, setItems] = useState<ShopCarItemInfo[]>(loadCartFromStorage);
+  const [items, setItems] = useState<ShopCartItemInfo[]>(loadCartFromStorage);
 
   useEffect(() => {
     saveCartToStorage(items);
@@ -79,7 +79,7 @@ export const ShopCarProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setItems([]);
   }, []);
 
-  const insert = useCallback(async (data: ShopCarInfo): Promise<ShopCarInfo> => {
+  const insert = useCallback(async (data: ShopCartInfo): Promise<ShopCartInfo> => {
     setIsLoading(true);
     try {
       const result = await service.insert(data);
@@ -90,7 +90,7 @@ export const ShopCarProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }
   }, [service]);
 
-  const value: ShopCarContextType = {
+  const value: ShopCartContextType = {
     isLoading,
     items,
     itemCount,
@@ -101,14 +101,14 @@ export const ShopCarProvider: React.FC<{ children: React.ReactNode }> = ({ child
     insert,
   };
 
-  return <ShopCarContext.Provider value={value}>{children}</ShopCarContext.Provider>;
+  return <ShopCartContext.Provider value={value}>{children}</ShopCartContext.Provider>;
 };
 
 // eslint-disable-next-line react-refresh/only-export-components
-export const useShopCar = (): ShopCarContextType => {
-  const context = useContext(ShopCarContext);
+export const useShopCart = (): ShopCartContextType => {
+  const context = useContext(ShopCartContext);
   if (context === undefined) {
-    throw new Error('useShopCar must be used within a ShopCarProvider');
+    throw new Error('useShopCart must be used within a ShopCartProvider');
   }
   return context;
 };

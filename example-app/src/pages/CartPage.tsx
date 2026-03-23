@@ -2,8 +2,8 @@ import { useState } from 'react';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import { useAuth, useUser } from 'nauth-react';
 import type { UserAddress } from 'nauth-react';
-import { useStore, useShopCar } from 'lofn-react';
-import type { ShopCarInfo } from 'lofn-react';
+import { useStore, useShopCart } from 'lofn-react';
+import type { ShopCartInfo } from 'lofn-react';
 import { toast } from 'sonner';
 import {
   ShoppingCart,
@@ -31,7 +31,7 @@ export default function CartPage() {
   const { isAuthenticated, user } = useAuth();
   const { user: userProfile, updateUser } = useUser();
   const { currentStore } = useStore();
-  const { items, itemCount, updateQuantity, removeItem, clearCart, insert, isLoading } = useShopCar();
+  const { items, itemCount, updateQuantity, removeItem, clearCart, insert, isLoading } = useShopCart();
   const navigate = useNavigate();
 
   const addresses = userProfile?.addresses ?? [];
@@ -114,16 +114,24 @@ export default function CartPage() {
       return;
     }
 
-    const shopCarData: ShopCarInfo = {
+    const selectedAddress = addresses[selectedAddressIndex];
+    const shopCarData: ShopCartInfo = {
       user,
+      address: {
+        zipCode: selectedAddress.zipCode,
+        address: selectedAddress.address,
+        complement: selectedAddress.complement,
+        neighborhood: selectedAddress.neighborhood,
+        city: selectedAddress.city,
+        state: selectedAddress.state,
+      },
       items,
       createdAt: new Date().toISOString(),
     };
 
     try {
       await insert(shopCarData);
-      toast.success('Pedido enviado com sucesso!');
-      navigate(storeRoute(storeSlug!));
+      navigate(storeRoute(storeSlug!, 'order-confirmation'));
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Erro ao enviar pedido');
     }

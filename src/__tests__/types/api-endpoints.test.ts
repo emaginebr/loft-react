@@ -20,8 +20,8 @@ describe('API_ENDPOINTS', () => {
     expect(API_ENDPOINTS.IMAGE_DELETE).toBe('/image/delete');
   });
 
-  it('has shopcar endpoint', () => {
-    expect(API_ENDPOINTS.SHOPCAR_INSERT).toBe('/shopcar/insert');
+  it('has shopcart endpoint', () => {
+    expect(API_ENDPOINTS.SHOPCART_INSERT).toBe('/shopcart/insert');
   });
 
   it('has store endpoints', () => {

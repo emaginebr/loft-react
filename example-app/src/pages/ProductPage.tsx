@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import { useAuth } from 'nauth-react';
-import { useStore, useProduct, useShopCar } from 'lofn-react';
+import { useStore, useProduct, useShopCart } from 'lofn-react';
 import type { ProductInfo } from 'lofn-react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -32,7 +32,7 @@ export default function ProductPage() {
   const { isAuthenticated } = useAuth();
   const { getStoreBySlug, setCurrentStore, currentStore } = useStore();
   const { getBySlug } = useProduct();
-  const { addItem, itemCount } = useShopCar();
+  const { addItem, itemCount } = useShopCart();
   const navigate = useNavigate();
 
   const [product, setProduct] = useState<ProductInfo | null>(null);
